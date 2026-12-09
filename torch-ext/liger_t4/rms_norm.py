@@ -13,6 +13,27 @@ import triton.language as tl
 MAX_FUSED_DIM = 8192
 
 
+def _validate_rms_norm(x: torch.Tensor, weight: torch.Tensor, eps: float) -> int:
+    if not isinstance(x, torch.Tensor) or not isinstance(weight, torch.Tensor):
+        raise TypeError("liger_t4.rms_norm: x and weight must be tensors")
+    if x.ndim == 0:
+        raise ValueError("liger_t4.rms_norm: x must have at least one dimension")
+    if weight.ndim != 1:
+        raise ValueError("liger_t4.rms_norm: weight must be a 1D tensor")
+    if weight.shape[0] != x.shape[-1]:
+        raise ValueError(
+            "liger_t4.rms_norm: weight length must match x's last dimension "
+            f"({weight.shape[0]} != {x.shape[-1]})"
+        )
+    if x.device != weight.device:
+        raise ValueError("liger_t4.rms_norm: x and weight must be on the same device")
+    if not x.is_floating_point() or not weight.is_floating_point():
+        raise TypeError("liger_t4.rms_norm: x and weight must be floating point")
+    if eps <= 0:
+        raise ValueError("liger_t4.rms_norm: eps must be positive")
+    return x.shape[-1]
+
+
 @triton.jit
 def _rms_norm_fwd(X, Y, W, stride, N, eps, BLOCK: tl.constexpr):
     row = tl.program_id(0)
@@ -71,8 +92,8 @@ def _block(n):
 
 
 def rms_norm_forward(x, weight, eps=1e-6):
+    n = _validate_rms_norm(x, weight, eps)
     shape = x.shape
-    n = shape[-1]
     x2 = x.contiguous().view(-1, n)
     y = torch.empty_like(x2)
     _rms_norm_fwd[(x2.shape[0],)](x2, y, weight, x2.stride(0), n, eps, BLOCK=_block(n))
@@ -82,8 +103,8 @@ def rms_norm_forward(x, weight, eps=1e-6):
 class _RMSNorm(torch.autograd.Function):
     @staticmethod
     def forward(ctx, x, weight, eps):
+        n = _validate_rms_norm(x, weight, eps)
         shape = x.shape
-        n = shape[-1]
         x2 = x.contiguous().view(-1, n)
         m = x2.shape[0]
         y = torch.empty_like(x2)

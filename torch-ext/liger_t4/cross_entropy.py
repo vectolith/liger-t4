@@ -100,6 +100,43 @@ def chunked_linear_cross_entropy(
     weight: (vocab, hidden_dim)  -- the lm_head weight
     labels: (n_tokens,) int64
     """
+    if not isinstance(hidden, torch.Tensor) or not isinstance(weight, torch.Tensor):
+        raise TypeError("liger_t4.cross_entropy: hidden and weight must be tensors")
+    if not isinstance(labels, torch.Tensor):
+        raise TypeError("liger_t4.cross_entropy: labels must be a tensor")
+    if hidden.ndim != 2:
+        raise ValueError("liger_t4.cross_entropy: hidden must be 2D")
+    if weight.ndim != 2:
+        raise ValueError("liger_t4.cross_entropy: weight must be 2D")
+    if labels.ndim != 1:
+        raise ValueError("liger_t4.cross_entropy: labels must be 1D")
+    if hidden.shape[0] != labels.shape[0]:
+        raise ValueError(
+            "liger_t4.cross_entropy: hidden and labels must have the same token count"
+        )
+    if hidden.shape[1] != weight.shape[1]:
+        raise ValueError(
+            "liger_t4.cross_entropy: hidden and weight hidden dimensions must match"
+        )
+    if hidden.device != weight.device or hidden.device != labels.device:
+        raise ValueError("liger_t4.cross_entropy: inputs must be on the same device")
+    if not hidden.is_floating_point() or not weight.is_floating_point():
+        raise TypeError("liger_t4.cross_entropy: hidden and weight must be floating point")
+    if labels.dtype not in (torch.int32, torch.int64):
+        raise TypeError("liger_t4.cross_entropy: labels must have dtype int32 or int64")
+    if reduction not in ("mean", "sum"):
+        raise ValueError("liger_t4.cross_entropy: reduction must be 'mean' or 'sum'")
+    if weight.shape[0] == 0:
+        raise ValueError("liger_t4.cross_entropy: vocabulary must not be empty")
+    if chunk_tokens is not None and (not isinstance(chunk_tokens, int) or chunk_tokens <= 0):
+        raise ValueError("liger_t4.cross_entropy: chunk_tokens must be a positive integer")
+
+    valid_labels = labels != ignore_index
+    if valid_labels.any():
+        valid_values = labels[valid_labels]
+        if torch.any(valid_values < 0).item() or torch.any(valid_values >= weight.shape[0]).item():
+            raise IndexError("liger_t4.cross_entropy: label is outside the vocabulary")
+
     hidden = hidden.contiguous()
     return _ChunkedCE.apply(hidden, weight, labels, ignore_index, reduction, chunk_tokens)
 

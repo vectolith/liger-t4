@@ -118,3 +118,37 @@ def test_ce_saves_no_logits():
     loss = chunked_linear_cross_entropy(h, w, labels, chunk_tokens=64)
     assert loss.requires_grad
     assert full > 16 * 1024 * 1024
+
+
+def test_rms_norm_rejects_bad_weight():
+    dev, dt = _dev()
+    x = torch.randn(2, 8, device=dev, dtype=dt)
+    try:
+        fused_rms_norm(x, torch.randn(7, device=dev, dtype=dt), 1e-6)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("RMSNorm should reject a mismatched weight length")
+
+
+def test_swiglu_rejects_odd_last_dimension():
+    dev, dt = _dev()
+    try:
+        fused_silu_and_mul(torch.randn(2, 7, device=dev, dtype=dt))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("SwiGLU should reject an odd last dimension")
+
+
+def test_chunked_ce_rejects_invalid_label():
+    dev, dt = _dev()
+    h = torch.randn(2, 4, device=dev, dtype=dt)
+    w = torch.randn(8, 4, device=dev, dtype=dt)
+    labels = torch.tensor([0, 8], device=dev)
+    try:
+        chunked_linear_cross_entropy(h, w, labels)
+    except IndexError:
+        pass
+    else:
+        raise AssertionError("Cross entropy should reject labels outside the vocabulary")

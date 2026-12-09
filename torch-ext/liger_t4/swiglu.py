@@ -9,6 +9,20 @@ import triton.language as tl
 MAX_FUSED_DIM = 8192
 
 
+def _validate_silu_and_mul(x: torch.Tensor) -> int:
+    if not isinstance(x, torch.Tensor):
+        raise TypeError("liger_t4.swiglu: x must be a tensor")
+    if x.ndim == 0:
+        raise ValueError("liger_t4.swiglu: x must have at least one dimension")
+    if x.shape[-1] == 0 or x.shape[-1] % 2 != 0:
+        raise ValueError(
+            "liger_t4.swiglu: x's last dimension must be a positive multiple of 2"
+        )
+    if not x.is_floating_point():
+        raise TypeError("liger_t4.swiglu: x must be floating point")
+    return x.shape[-1] // 2
+
+
 @triton.jit
 def _silu_and_mul_fwd(X, Y, sx, sy, N, BLOCK: tl.constexpr):
     row = tl.program_id(0)
@@ -47,8 +61,8 @@ def _block(n):
 
 def silu_and_mul(x):
     """Forward only. x: (..., 2N)."""
+    n = _validate_silu_and_mul(x)
     shape = x.shape
-    n = shape[-1] // 2
     x2 = x.contiguous().view(-1, 2 * n)
     out = torch.empty((x2.shape[0], n), dtype=x.dtype, device=x.device)
     _silu_and_mul_fwd[(x2.shape[0],)](x2, out, x2.stride(0), out.stride(0), n, BLOCK=_block(n))
@@ -58,8 +72,8 @@ def silu_and_mul(x):
 class _SiluAndMul(torch.autograd.Function):
     @staticmethod
     def forward(ctx, x):
+        n = _validate_silu_and_mul(x)
         shape = x.shape
-        n = shape[-1] // 2
         x2 = x.contiguous().view(-1, 2 * n)
         out = torch.empty((x2.shape[0], n), dtype=x.dtype, device=x.device)
         _silu_and_mul_fwd[(x2.shape[0],)](x2, out, x2.stride(0), out.stride(0), n, BLOCK=_block(n))
