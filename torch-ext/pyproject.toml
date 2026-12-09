@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "liger-t4"
+version = "0.1.0"
+description = "Turing/T4 Triton kernels: fused RMSNorm, SwiGLU, chunked linear cross-entropy"
+readme = "../README.md"
+license = { text = "BSD-2-Clause" }
+requires-python = ">=3.9"
+dependencies = ["torch>=2.1", "triton>=2.1"]
+
+[tool.setuptools.packages.find]
+include = ["liger_t4*"]
