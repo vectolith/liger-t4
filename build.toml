@@ -1,0 +1,7 @@
+[general]
+name = "liger_t4"
+
+# Triton-only source kernels: no prebuilt CUDA binaries, so one universal
+# wheel works on any torch/CUDA combination (Turing T4 included).
+[torch]
+universal = true
