@@ -18,4 +18,7 @@ __all__ = [
     "ChunkedLinearCrossEntropy",
 ]
 
+# Convenience alias: fused_swiglu(x) == fused_silu_and_mul(x)
+fused_swiglu = fused_silu_and_mul
+
 __version__ = "0.1.0"
