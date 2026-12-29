@@ -107,6 +107,19 @@ def test_chunked_ce_backward():
     assert torch.allclose(w1.grad.float(), w2.grad.float(), atol=1e-3)
 
 
+def test_chunked_ce_accepts_int32_labels():
+    dev, dt = _dev()
+    torch.manual_seed(0)
+    h = torch.randn(4, 8, device=dev, dtype=dt, requires_grad=True)
+    w = torch.randn(16, 8, device=dev, dtype=dt, requires_grad=True)
+    labels = torch.tensor([1, 2, 3, 4], device=dev, dtype=torch.int32)
+    loss = chunked_linear_cross_entropy(h, w, labels)
+    ref = F.cross_entropy(h.float() @ w.float().t(), labels.long())
+    assert torch.allclose(loss, ref, atol=1e-3)
+    loss.backward()
+    assert h.grad is not None and w.grad is not None
+
+
 def test_ce_saves_no_logits():
     """The whole point: peak extra memory must not scale with vocab x tokens."""
     dev, dt = _dev()
