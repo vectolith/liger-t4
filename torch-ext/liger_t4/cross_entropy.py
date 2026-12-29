@@ -138,6 +138,7 @@ def chunked_linear_cross_entropy(
             raise IndexError("liger_t4.cross_entropy: label is outside the vocabulary")
 
     hidden = hidden.contiguous()
+    labels = labels.to(dtype=torch.long)
     return _ChunkedCE.apply(hidden, weight, labels, ignore_index, reduction, chunk_tokens)
 
 
