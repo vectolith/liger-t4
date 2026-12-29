@@ -36,7 +36,7 @@ jobs:
       - name: Install CPU PyTorch
         run: python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.1"
       - name: Install Triton and test dependencies
-        run: python -m pip install "triton>=2.1" pytest
+        run: python -m pip install "triton>=2.1" pytest numpy
       - name: Install the package
         run: python -m pip install -e ./torch-ext
       - name: Run CPU interpreter tests
